@@ -1,0 +1,1756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>CYBER SAMIR - iOS Floating Overlay Menu</title>
+    <style>
+        :root {
+            --accent: #ff4500;
+            --accent-r: 255;
+            --accent-g: 69;
+            --accent-b: 0;
+            --bg-main: #0b0e15;
+            --bg-dark: #06090e;
+            --divider: #1a1d24;
+            --row-bg: #191b20;
+            --control-bg: #141820;
+            --warning: #ffa61a;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            min-height: 100vh;
+            min-height: 100dvh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #141926;
+            color: #f0f2f7;
+            -webkit-text-size-adjust: 100%;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: geometricPrecision;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .backdrop-grid {
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(circle at 22% 25%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.36) 0%, transparent 48%),
+                radial-gradient(circle at 80% 72%, rgba(46, 134, 255, 0.32) 0%, transparent 52%),
+                radial-gradient(circle at 52% 48%, rgba(124, 146, 212, 0.22) 0%, rgba(14, 18, 28, 0.88) 76%),
+                repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.12) 0 1px, transparent 1px 28px),
+                repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0 1px, transparent 1px 28px);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* الزر الدائري العائم القابل للسحب الحر باللمس */
+        #panelToggleBtn {
+            position: fixed;
+            top: 22px;
+            left: 22px;
+            width: 50px;
+            height: 50px;
+            padding: 0;
+            border-radius: 50%;
+            border: 2px solid var(--accent);
+            background: var(--bg-dark);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6), 0 0 12px rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.4);
+            overflow: hidden;
+            cursor: grab;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+            will-change: left, top, transform;
+            transition: opacity 0.15s ease, transform 0.1s ease;
+        }
+        #panelToggleBtn:active {
+            cursor: grabbing;
+            transform: scale(0.94);
+        }
+        #panelToggleBtn img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            pointer-events: none;
+            -webkit-user-drag: none;
+        }
+        #panelToggleBtn.is-closed {
+            opacity: 0.85;
+        }
+
+        .chamfer-16 {
+            border-radius: 0;
+        }
+        .chamfer-10 {
+            -webkit-clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+            clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+        }
+
+        #menuWrapper {
+            position: relative;
+            width: 465px;
+            height: 390px;
+            flex-shrink: 0;
+            transform-origin: center center;
+            z-index: 100;
+            will-change: transform;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        #menuWrapper.panel-hidden {
+            display: none;
+        }
+
+        #menuContainer {
+            width: 465px;
+            height: 390px;
+            background: var(--bg-main);
+            display: flex;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .tab-radio {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+            width: 0;
+            height: 0;
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .content-scroll {
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+        }
+        .content-scroll::-webkit-scrollbar { width: 4px; }
+        .content-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); }
+        .content-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.22);
+            border-radius: 4px;
+        }
+
+        #sidebarScroll {
+            width: 86px;
+            height: 390px;
+            background: var(--bg-main);
+            overflow-y: auto;
+            flex-shrink: 0;
+            padding: 8px 0;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+        }
+
+        .sidebar-divider {
+            width: 1px;
+            height: 390px;
+            background: var(--divider);
+            flex-shrink: 0;
+        }
+
+        .tab-item {
+            display: block;
+            width: 84px;
+            height: 62px;
+            padding: 0 6px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            position: relative;
+        }
+        .tab-item:last-child { margin-bottom: 0; }
+
+        .tab-bg {
+            width: 72px;
+            height: 62px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background: transparent;
+        }
+
+        .tab-accent-bar {
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--accent);
+            opacity: 0;
+        }
+
+        .tab-icon {
+            width: 20px;
+            height: 20px;
+            color: rgba(255, 255, 255, 0.72);
+            margin-bottom: 3px;
+        }
+        .tab-label {
+            font-size: 11.5px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.72);
+            text-align: center;
+            line-height: 1.2;
+        }
+
+        #tab-0:checked ~ #sidebarScroll label[for="tab-0"] .tab-bg,
+        #tab-1:checked ~ #sidebarScroll label[for="tab-1"] .tab-bg,
+        #tab-4:checked ~ #sidebarScroll label[for="tab-4"] .tab-bg,
+        #tab-5:checked ~ #sidebarScroll label[for="tab-5"] .tab-bg,
+        #tab-6:checked ~ #sidebarScroll label[for="tab-6"] .tab-bg {
+            background: var(--bg-dark);
+            -webkit-clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+            clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+        }
+
+        #tab-0:checked ~ #sidebarScroll label[for="tab-0"] .tab-accent-bar,
+        #tab-1:checked ~ #sidebarScroll label[for="tab-1"] .tab-accent-bar,
+        #tab-4:checked ~ #sidebarScroll label[for="tab-4"] .tab-accent-bar,
+        #tab-5:checked ~ #sidebarScroll label[for="tab-5"] .tab-accent-bar,
+        #tab-6:checked ~ #sidebarScroll label[for="tab-6"] .tab-accent-bar {
+            opacity: 1;
+        }
+
+        #tab-0:checked ~ #sidebarScroll label[for="tab-0"] .tab-icon,
+        #tab-0:checked ~ #sidebarScroll label[for="tab-0"] .tab-label,
+        #tab-1:checked ~ #sidebarScroll label[for="tab-1"] .tab-icon,
+        #tab-1:checked ~ #sidebarScroll label[for="tab-1"] .tab-label,
+        #tab-4:checked ~ #sidebarScroll label[for="tab-4"] .tab-icon,
+        #tab-4:checked ~ #sidebarScroll label[for="tab-4"] .tab-label,
+        #tab-5:checked ~ #sidebarScroll label[for="tab-5"] .tab-icon,
+        #tab-5:checked ~ #sidebarScroll label[for="tab-5"] .tab-label,
+        #tab-6:checked ~ #sidebarScroll label[for="tab-6"] .tab-icon,
+        #tab-6:checked ~ #sidebarScroll label[for="tab-6"] .tab-label {
+            color: #ffffff;
+        }
+
+        #contentView {
+            width: 378px;
+            height: 388px;
+            background: var(--bg-main);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        #contentHeader {
+            margin: 14px 14px 10px 14px;
+            height: 40px;
+            background: var(--bg-dark);
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
+            cursor: grab;
+            flex-shrink: 0;
+            touch-action: none;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        #contentHeader:active { cursor: grabbing; }
+
+        .header-item {
+            display: none;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        #tab-0:checked ~ #contentView #contentHeader .header-tab-0,
+        #tab-1:checked ~ #contentView #contentHeader .header-tab-1,
+        #tab-4:checked ~ #contentView #contentHeader .header-tab-4,
+        #tab-5:checked ~ #contentView #contentHeader .header-tab-5,
+        #tab-6:checked ~ #contentView #contentHeader .header-tab-6 {
+            display: flex;
+        }
+
+        .header-icon {
+            width: 18px;
+            height: 18px;
+            color: var(--accent);
+            flex-shrink: 0;
+        }
+        .header-title {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--accent);
+            margin-left: 6px;
+            white-space: nowrap;
+            letter-spacing: 0.015em;
+        }
+        .header-divider {
+            width: 1px;
+            height: 16px;
+            background: var(--divider);
+            margin: 0 8px;
+            flex-shrink: 0;
+        }
+        .header-desc-wrap {
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+            height: 40px;
+            display: flex;
+            align-items: center;
+        }
+        .header-desc {
+            font-size: 12.5px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.78);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            letter-spacing: 0.02em;
+        }
+
+        .tab-panel {
+            display: none;
+            flex: 1;
+            overflow-y: auto;
+            padding-bottom: 14px;
+        }
+
+        #tab-0:checked ~ #contentView .panel-0,
+        #tab-1:checked ~ #contentView .panel-1,
+        #tab-4:checked ~ #contentView .panel-4,
+        #tab-5:checked ~ #contentView .panel-5,
+        #tab-6:checked ~ #contentView .panel-6 {
+            display: block;
+        }
+
+        .panel-0.aimbot-ref {
+            padding: 2px 14px 16px 14px;
+        }
+        .aim-check-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            height: 32px;
+            margin-bottom: 6px;
+            cursor: pointer;
+        }
+        .aim-check-input {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .aim-check-box {
+            width: 18px;
+            height: 18px;
+            border-radius: 4px;
+            background: #1b202b;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .aim-check-box svg {
+            width: 12px;
+            height: 12px;
+            color: #ffffff;
+            opacity: 0;
+        }
+        .aim-check-input:checked ~ .aim-check-box {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+        .aim-check-input:checked ~ .aim-check-box svg {
+            opacity: 1;
+        }
+        .aim-check-label {
+            font-size: 13px;
+            font-weight: 500;
+            color: #eef1f7;
+        }
+
+        .aim-field-label {
+            font-size: 12.5px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.8);
+            margin: 6px 0 6px 0;
+        }
+
+        /* تصميم موحد للقوائم المنسدلة (Aimbot Config / Aiming Types / Ignore Types) */
+        .aim-picker {
+            position: relative;
+            margin-bottom: 10px;
+        }
+        .aim-picker-trigger {
+            width: 100%;
+            height: 34px;
+            background: var(--control-bg);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 6px;
+            color: #eef1f7;
+            font-size: 12.5px;
+            padding: 0 11px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+        }
+        .aim-picker.open .aim-picker-trigger {
+            border-color: rgba(255, 255, 255, 0.18);
+        }
+        .aim-picker-arrow {
+            width: 15px;
+            height: 15px;
+            color: rgba(255, 255, 255, 0.72);
+            transition: transform 0.12s ease;
+            flex-shrink: 0;
+        }
+        .aim-picker.open .aim-picker-arrow {
+            transform: rotate(180deg);
+        }
+        .aim-picker-menu {
+            display: none;
+            margin-top: 6px;
+            background: #141820;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            padding: 4px;
+            max-height: 165px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+        }
+        .aim-picker-menu::-webkit-scrollbar {
+            width: 4px;
+        }
+        .aim-picker-menu::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 4px;
+        }
+        .aim-picker-menu::-webkit-scrollbar-thumb {
+            background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.7);
+            border-radius: 4px;
+        }
+        .aim-picker.open .aim-picker-menu {
+            display: block;
+        }
+        .aim-picker-option {
+            width: 100%;
+            border: none;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.88);
+            font-size: 12.5px;
+            font-weight: 500;
+            text-align: left;
+            padding: 8px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .aim-picker-option:hover {
+            background: rgba(255, 255, 255, 0.06);
+        }
+        .aim-picker-option.active {
+            color: var(--accent);
+            font-weight: 600;
+            background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.12);
+        }
+
+        .aim-divider {
+            height: 1px;
+            background: rgba(255, 255, 255, 0.08);
+            margin: 10px 0;
+        }
+
+        .aim-slider-block {
+            margin-bottom: 12px;
+        }
+        .aim-slider-head {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.86);
+            margin-bottom: 4px;
+        }
+        .aim-slider-val {
+            color: rgba(255, 255, 255, 0.92);
+            font-weight: 600;
+        }
+        .aim-range {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 3px;
+            border-radius: 2px;
+            background: #222733;
+            outline: none;
+            margin: 10px 0 4px 0;
+            cursor: pointer;
+        }
+        .aim-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #0b0e15;
+            border: 4px solid var(--accent);
+            cursor: pointer;
+        }
+        .aim-range::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #0b0e15;
+            border: 4px solid var(--accent);
+            cursor: pointer;
+        }
+
+        .panel-1.visuals-ref {
+            padding: 2px 14px 16px 14px;
+        }
+        .esp-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 33px;
+            margin-bottom: 2px;
+        }
+        .esp-check-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            flex: 1;
+            min-width: 0;
+        }
+        .esp-text {
+            font-size: 13px;
+            font-weight: 500;
+            color: #eef1f7;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .esp-colors {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-shrink: 0;
+        }
+        .color-swatch {
+            position: relative;
+            width: 28px;
+            height: 17px;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            overflow: hidden;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .color-swatch input[type="color"] {
+            position: absolute;
+            inset: -6px;
+            width: calc(100% + 12px);
+            height: calc(100% + 12px);
+            opacity: 0;
+            cursor: pointer;
+            border: none;
+            padding: 0;
+        }
+        .esp-divider {
+            height: 1px;
+            background: rgba(255, 255, 255, 0.08);
+            margin: 10px 0;
+        }
+        .esp-slider-row {
+            margin: 4px 0 12px 0;
+        }
+        .esp-slider-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #eef1f7;
+            margin-bottom: 4px;
+        }
+        .esp-slider-val {
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        .info-text {
+            padding: 0 14px;
+            font-size: 13.5px;
+            line-height: 1.55;
+            color: rgba(255, 255, 255, 0.78);
+        }
+        .accent-text {
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .version-brand-card {
+            margin: 18px 14px 0 14px;
+            padding: 6px 0 4px 0;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+        .version-brand-img {
+            width: 140px;
+            height: 140px;
+            object-fit: cover;
+            border-radius: 50%;
+            border: none;
+            outline: none;
+            box-shadow: none;
+            display: block;
+            transform: translateZ(0);
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: crisp-edges;
+            filter: contrast(1.08) saturate(1.06) brightness(1.03);
+        }
+        .version-brand-name {
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: 0.14em;
+            color: var(--accent);
+            text-align: center;
+            text-transform: uppercase;
+        }
+
+        .panel-4.settings-ref {
+            padding: 4px 14px 14px 14px;
+        }
+        .ref-meta-line {
+            font-size: 12px;
+            line-height: 1.48;
+            color: #eef1f7;
+            margin-bottom: 8px;
+        }
+        .ref-meta-line .accent-text {
+            color: var(--accent);
+            font-weight: 600;
+        }
+        .ref-checks-row {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin: 10px 0 12px 0;
+            flex-wrap: wrap;
+        }
+        .ref-check-row {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            cursor: pointer;
+        }
+        .ref-check-input {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .ref-check-box {
+            width: 18px;
+            height: 18px;
+            border-radius: 4px;
+            background: #232732;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .ref-check-box svg {
+            width: 12px;
+            height: 12px;
+            color: #ffffff;
+            opacity: 0;
+        }
+        .ref-check-input:checked ~ .ref-check-box {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+        .ref-check-input:checked ~ .ref-check-box svg {
+            opacity: 1;
+        }
+        .ref-check-label {
+            font-size: 12.5px;
+            color: #eef1f7;
+        }
+        .ref-lang-label {
+            font-size: 12px;
+            color: #eef1f7;
+            margin-bottom: 6px;
+        }
+
+        .lang-picker {
+            position: relative;
+            margin-bottom: 12px;
+            z-index: 250;
+        }
+        .lang-trigger {
+            width: 100%;
+            height: 36px;
+            background: #1a1e28;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #eef1f7;
+            font-size: 12.5px;
+            font-weight: 500;
+            padding: 0 11px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+        }
+        .lang-trigger:active,
+        .lang-picker.open .lang-trigger {
+            border-color: var(--accent);
+            background: #1f2431;
+        }
+        .lang-arrow {
+            width: 14px;
+            height: 14px;
+            color: rgba(255, 255, 255, 0.72);
+            flex-shrink: 0;
+        }
+        .lang-picker.open .lang-arrow {
+            transform: rotate(180deg);
+            color: var(--accent);
+        }
+        .lang-menu {
+            position: absolute;
+            right: 0;
+            bottom: calc(100% + 6px);
+            width: 166px;
+            background: #0d111a;
+            border-radius: 10px;
+            border: 1px solid var(--accent);
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+            padding: 4px;
+            display: none;
+            z-index: 400;
+        }
+        .lang-picker.open .lang-menu {
+            display: block;
+        }
+        .lang-option {
+            width: 100%;
+            height: 31px;
+            border: none;
+            border-radius: 7px;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.88);
+            font-size: 12px;
+            font-weight: 500;
+            padding: 0 10px;
+            margin-bottom: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            text-align: left;
+        }
+        .lang-option:last-child { margin-bottom: 0; }
+        .lang-option:hover,
+        .lang-option:active {
+            background: rgba(255, 255, 255, 0.08);
+        }
+        .lang-option.active {
+            color: #ffffff;
+            background: var(--accent);
+            font-weight: 600;
+        }
+        .lang-check {
+            font-size: 11.5px;
+            font-weight: 700;
+            opacity: 0;
+        }
+        .lang-option.active .lang-check { opacity: 1; }
+
+        .ref-btn {
+            width: 100%;
+            height: 36px;
+            border: none;
+            border-radius: 6px;
+            background: var(--accent);
+            color: #ffffff;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin-bottom: 9px;
+        }
+        .ref-btn:last-child { margin-bottom: 0; }
+        .ref-btn:active { opacity: 0.9; }
+    </style>
+</head>
+<body>
+    <div class="backdrop-grid"></div>
+
+    <button type="button" id="panelToggleBtn" aria-label="Toggle panel" aria-expanded="true">
+        <img src="https://i.ibb.co/PzGtwSjP/5-B90-F7-BD-52-AF-4-CBD-BBB8-466-D9-C7962-F6.jpg" alt="Panel Toggle" decoding="sync" loading="eager">
+    </button>
+
+    <div id="menuWrapper">
+        <div id="menuContainer" class="chamfer-16">
+            <input type="radio" name="menu-tab" id="tab-0" class="tab-radio" checked>
+            <input type="radio" name="menu-tab" id="tab-1" class="tab-radio">
+            <input type="radio" name="menu-tab" id="tab-4" class="tab-radio">
+            <input type="radio" name="menu-tab" id="tab-5" class="tab-radio">
+            <input type="radio" name="menu-tab" id="tab-6" class="tab-radio">
+
+            <div id="sidebarScroll" class="no-scrollbar">
+                <label class="tab-item" for="tab-0">
+                    <div class="tab-bg">
+                        <div class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></div>
+                        <div class="tab-label" data-i18n="tab_aimbot">Aimbot</div>
+                        <div class="tab-accent-bar"></div>
+                    </div>
+                </label>
+                <label class="tab-item" for="tab-1">
+                    <div class="tab-bg">
+                        <div class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg></div>
+                        <div class="tab-label" data-i18n="tab_visuals">Visuals</div>
+                        <div class="tab-accent-bar"></div>
+                    </div>
+                </label>
+                <label class="tab-item" for="tab-4">
+                    <div class="tab-bg">
+                        <div class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                        <div class="tab-label" data-i18n="tab_settings">Settings</div>
+                        <div class="tab-accent-bar"></div>
+                    </div>
+                </label>
+                <label class="tab-item" for="tab-5">
+                    <div class="tab-bg">
+                        <div class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+                        <div class="tab-label" data-i18n="tab_account">Account</div>
+                        <div class="tab-accent-bar"></div>
+                    </div>
+                </label>
+                <label class="tab-item" for="tab-6">
+                    <div class="tab-bg">
+                        <div class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></div>
+                        <div class="tab-label" data-i18n="tab_version">Version</div>
+                        <div class="tab-accent-bar"></div>
+                    </div>
+                </label>
+            </div>
+
+            <div class="sidebar-divider"></div>
+
+            <div id="contentView">
+                <div id="contentHeader" class="chamfer-10">
+                    <div class="header-item header-tab-0">
+                        <span class="header-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></span>
+                        <span class="header-title" data-i18n="hdr_aimbot">AIMBOT</span>
+                        <div class="header-divider"></div>
+                        <div class="header-desc-wrap"><span class="header-desc" data-i18n="desc_aimbot">Automatically aim at enemies.</span></div>
+                    </div>
+                    <div class="header-item header-tab-1">
+                        <span class="header-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg></span>
+                        <span class="header-title" data-i18n="hdr_visuals">VISUALS</span>
+                        <div class="header-divider"></div>
+                        <div class="header-desc-wrap"><span class="header-desc" data-i18n="desc_visuals">Visual improvements.</span></div>
+                    </div>
+                    <div class="header-item header-tab-4">
+                        <span class="header-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+                        <span class="header-title" data-i18n="hdr_settings">SETTINGS</span>
+                        <div class="header-divider"></div>
+                        <div class="header-desc-wrap"><span class="header-desc">CYBER SAMIR</span></div>
+                    </div>
+                    <div class="header-item header-tab-5">
+                        <span class="header-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                        <span class="header-title" data-i18n="hdr_account">ACCOUNT</span>
+                        <div class="header-divider"></div>
+                        <div class="header-desc-wrap"><span class="header-desc">CYBER SAMIR</span></div>
+                    </div>
+                    <div class="header-item header-tab-6">
+                        <span class="header-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></span>
+                        <span class="header-title" data-i18n="hdr_version">VERSION</span>
+                        <div class="header-divider"></div>
+                        <div class="header-desc-wrap"><span class="header-desc">CYBER SAMIR</span></div>
+                    </div>
+                </div>
+
+                <div class="tab-panel panel-0 aimbot-ref content-scroll">
+                    <label class="aim-check-row">
+                        <input type="checkbox" class="aim-check-input" id="chk_MasterSwitch" checked>
+                        <span class="aim-check-box">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </span>
+                        <span class="aim-check-label" data-i18n="lbl_master_switch">Master switch</span>
+                    </label>
+
+                    <div class="aim-field-label" data-i18n="lbl_aimbot_config">Aimbot config</div>
+                    <div class="aim-picker" id="configPicker">
+                        <button type="button" class="aim-picker-trigger" id="configTrigger" aria-expanded="false">
+                            <span id="configValue">SMG</span>
+                            <svg class="aim-picker-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </button>
+                        <div class="aim-picker-menu" id="configMenu">
+                            <button type="button" class="aim-picker-option" data-config="Global">Global</button>
+                            <button type="button" class="aim-picker-option" data-config="Fist">Fist</button>
+                            <button type="button" class="aim-picker-option" data-config="Rifle">Rifle</button>
+                            <button type="button" class="aim-picker-option" data-config="Sniper">Sniper</button>
+                            <button type="button" class="aim-picker-option" data-config="Pistol">Pistol</button>
+                            <button type="button" class="aim-picker-option active" data-config="SMG">SMG</button>
+                            <button type="button" class="aim-picker-option" data-config="Shotgun">Shotgun</button>
+                            <button type="button" class="aim-picker-option" data-config="LMG">LMG</button>
+                            <button type="button" class="aim-picker-option" data-config="DMR">DMR</button>
+                        </div>
+                    </div>
+
+                    <div class="aim-divider"></div>
+
+                    <label class="aim-check-row">
+                        <input type="checkbox" class="aim-check-input" id="chk_Aimbot" checked>
+                        <span class="aim-check-box">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </span>
+                        <span class="aim-check-label" data-i18n="lbl_enabled">Enabled</span>
+                    </label>
+
+                    <div class="aim-field-label" data-i18n="lbl_aiming_types">Aiming Types</div>
+                    <div class="aim-picker open" id="aimTypePicker">
+                        <button type="button" class="aim-picker-trigger" id="aimTypeTrigger" aria-expanded="true">
+                            <span id="aimTypeValue">Silent Aimbot</span>
+                            <svg class="aim-picker-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </button>
+                        <div class="aim-picker-menu" id="aimTypeMenu">
+                            <button type="button" class="aim-picker-option" data-aimtype="Vectored">Vectored</button>
+                            <button type="button" class="aim-picker-option active" data-aimtype="Silent Aimbot">Silent Aimbot</button>
+                            <button type="button" class="aim-picker-option" data-aimtype="Smooth">Smooth</button>
+                        </div>
+                    </div>
+
+                    <div class="aim-field-label" data-i18n="lbl_ignore_types">Ignore types</div>
+                    <div class="aim-picker open" id="ignorePicker">
+                        <button type="button" class="aim-picker-trigger" id="ignoreTrigger" aria-expanded="true">
+                            <span id="ignoreSummary">Invisible, Knocked</span>
+                            <svg class="aim-picker-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </button>
+                        <div class="aim-picker-menu" id="ignoreMenu">
+                            <button type="button" class="aim-picker-option active" data-ignore="invisible"><span data-i18n="ign_invisible">Invisible</span></button>
+                            <button type="button" class="aim-picker-option active" data-ignore="knocked"><span data-i18n="ign_knocked">Knocked</span></button>
+                            <button type="button" class="aim-picker-option" data-ignore="bots"><span data-i18n="ign_bots">Bots</span></button>
+                        </div>
+                    </div>
+
+                    <label class="aim-check-row" style="margin-top:4px;">
+                        <input type="checkbox" class="aim-check-input" id="chk_Fov" checked>
+                        <span class="aim-check-box">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </span>
+                        <span class="aim-check-label" data-i18n="chk_fov">Show FOV circle</span>
+                    </label>
+
+                    <div class="aim-slider-block">
+                        <div class="aim-slider-head">
+                            <span data-i18n="lbl_fov">FOV</span>
+                            <span class="aim-slider-val" id="val_AimbotFOV">26°</span>
+                        </div>
+                        <input type="range" class="aim-range" id="rng_AimbotFOV" min="1" max="180" step="1" value="26">
+                    </div>
+
+                    <div class="aim-slider-block">
+                        <div class="aim-slider-head">
+                            <span data-i18n="lbl_max_distance">Max distance</span>
+                            <span class="aim-slider-val" id="val_MaxDistance">150 m</span>
+                        </div>
+                        <input type="range" class="aim-range" id="rng_MaxDistance" min="20" max="500" step="5" value="150">
+                    </div>
+                </div>
+
+                <div class="tab-panel panel-1 visuals-ref content-scroll">
+                    <div class="esp-row">
+                        <label class="esp-check-label">
+                            <input type="checkbox" class="aim-check-input" id="chk_enableESP" checked>
+                            <span class="aim-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                            <span class="esp-text" data-i18n="esp_enemy">Enemy ESP</span>
+                        </label>
+                    </div>
+
+                    <div class="esp-row">
+                        <label class="esp-check-label">
+                            <input type="checkbox" class="aim-check-input" id="chk_ESPLine">
+                            <span class="aim-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                            <span class="esp-text" data-i18n="esp_line">Line</span>
+                        </label>
+                        <div class="esp-colors">
+                            <label class="color-swatch" id="swatch_Line" style="background:#ffffff;">
+                                <input type="color" id="col_Line" value="#ffffff">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="esp-row">
+                        <label class="esp-check-label">
+                            <input type="checkbox" class="aim-check-input" id="chk_ESPBox" checked>
+                            <span class="aim-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                            <span class="esp-text" data-i18n="esp_box">Box</span>
+                        </label>
+                        <div class="esp-colors">
+                            <label class="color-swatch" id="swatch_BoxA" style="background:#e61200;">
+                                <input type="color" id="col_BoxA" value="#e61200">
+                            </label>
+                            <label class="color-swatch" id="swatch_BoxB" style="background:#15e600;">
+                                <input type="color" id="col_BoxB" value="#15e600">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="esp-row">
+                        <label class="esp-check-label">
+                            <input type="checkbox" class="aim-check-input" id="chk_ESPHealth" checked>
+                            <span class="aim-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                            <span class="esp-text" data-i18n="esp_health">Health</span>
+                        </label>
+                    </div>
+
+                    <div class="esp-row">
+                        <label class="esp-check-label">
+                            <input type="checkbox" class="aim-check-input" id="chk_ESPName" checked>
+                            <span class="aim-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                            <span class="esp-text" data-i18n="esp_nickname">Nickname</span>
+                        </label>
+                    </div>
+
+                    <div class="esp-row">
+                        <label class="esp-check-label">
+                            <input type="checkbox" class="aim-check-input" id="chk_ESPDistance" checked>
+                            <span class="aim-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                            <span class="esp-text" data-i18n="esp_distance">Distance</span>
+                        </label>
+                    </div>
+
+                    <div class="esp-row">
+                        <label class="esp-check-label">
+                            <input type="checkbox" class="aim-check-input" id="chk_ESPSkeleton">
+                            <span class="aim-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                            <span class="esp-text" data-i18n="esp_skeleton">Skeleton</span>
+                        </label>
+                        <div class="esp-colors">
+                            <label class="color-swatch" id="swatch_SkelA" style="background:#e61200;">
+                                <input type="color" id="col_SkelA" value="#e61200">
+                            </label>
+                            <label class="color-swatch" id="swatch_SkelB" style="background:#15e600;">
+                                <input type="color" id="col_SkelB" value="#15e600">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="esp-divider"></div>
+
+                    <div class="esp-row">
+                        <label class="esp-check-label">
+                            <input type="checkbox" class="aim-check-input" id="chk_Counter" checked>
+                            <span class="aim-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                            <span class="esp-text" data-i18n="esp_counter">Nearby enemies count</span>
+                        </label>
+                    </div>
+
+                    <div class="esp-row">
+                        <span class="esp-text" data-i18n="esp_counter_color">Counter text color</span>
+                        <div class="esp-colors">
+                            <label class="color-swatch" id="swatch_Counter" style="background:#e61200;">
+                                <input type="color" id="col_Counter" value="#e61200">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="esp-slider-row">
+                        <div class="esp-slider-head">
+                            <span data-i18n="esp_counter_size">Counter text size</span>
+                            <span class="esp-slider-val" id="val_CounterSize">24.0</span>
+                        </div>
+                        <input type="range" class="aim-range" id="rng_CounterSize" min="10" max="48" step="0.5" value="24.0">
+                    </div>
+
+                    <div class="esp-divider"></div>
+
+                    <div class="esp-row">
+                        <span class="esp-text" data-i18n="esp_text_color">Text color</span>
+                        <div class="esp-colors">
+                            <label class="color-swatch" id="swatch_Text" style="background:#ffffff;">
+                                <input type="color" id="col_Text" value="#ffffff">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-panel panel-4 settings-ref content-scroll">
+                    <div class="ref-meta-line" id="refSubscriptionLine">
+                        Subscription time left: <span class="accent-text" id="subValRef">30 days, 0 hours, 0 minutes, 0 seconds</span>
+                    </div>
+
+                    <div class="ref-meta-line" id="refBuildLine">
+                        Build at <span class="accent-text">Dec 19 2026 13:23:50</span> - <span class="accent-text">1.8.3</span> for game version <span class="accent-text">1.135.X</span>
+                    </div>
+
+                    <div class="ref-checks-row">
+                        <label class="ref-check-row">
+                            <input type="checkbox" class="ref-check-input" id="chk_StreamerMode">
+                            <span class="ref-check-box">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                            </span>
+                            <span class="ref-check-label" data-i18n="chk_streamproof">Streamproof</span>
+                        </label>
+                    </div>
+
+                    <div class="ref-lang-label" data-i18n="lbl_language">Language</div>
+                    <div class="lang-picker" id="langPicker">
+                        <button type="button" class="lang-trigger" id="langTrigger" aria-expanded="false">
+                            <span id="langCurrentLabel">English</span>
+                            <span class="lang-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+                        </button>
+                        <div class="lang-menu" id="langMenu" role="menu">
+                            <button type="button" class="lang-option active" data-lang="en"><span>English</span><span class="lang-check">✓</span></button>
+                            <button type="button" class="lang-option" data-lang="pt"><span>Português</span><span class="lang-check">✓</span></button>
+                            <button type="button" class="lang-option" data-lang="vi"><span>Tiếng Việt</span><span class="lang-check">✓</span></button>
+                        </div>
+                    </div>
+
+                    <button type="button" class="ref-btn" id="btn_SilentMode">Enable silent mode</button>
+                    <button type="button" class="ref-btn" id="btn_SaveChanges">Save settings</button>
+                </div>
+
+                <div class="tab-panel panel-5 content-scroll">
+                    <div class="info-text" id="accountCountdown">
+                        Subscription expires in: <span class="accent-text" id="subValAcc">30 days, 0 hours, 0 minutes, 0 seconds</span>
+                    </div>
+                </div>
+
+                <div class="tab-panel panel-6 content-scroll">
+                    <div class="info-text" id="versionText">
+                        This build is version <span class="accent-text">1.8.3</span>, developed on <span class="accent-text">Dec 19 2026 13:23:50</span> for game version <span class="accent-text">1.135.X</span>.
+                    </div>
+                    <div class="version-brand-card">
+                        <img class="version-brand-img" src="https://i.ibb.co/PzGtwSjP/5-B90-F7-BD-52-AF-4-CBD-BBB8-466-D9-C7962-F6.jpg" alt="CYBER SAMIR" decoding="sync" loading="eager">
+                        <div class="version-brand-name">CYBER SAMIR</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const MENU_W = 465;
+            const MENU_H = 390;
+            const STORAGE_KEY = 'cyber_samir_ios_v28';
+            const FIXED_ACCENT_HEX = '#ff4500';
+
+            const I18N = {
+                en: {
+                    tab_aimbot: 'Aimbot', tab_visuals: 'Visuals', tab_settings: 'Settings', tab_account: 'Account', tab_version: 'Version',
+                    hdr_aimbot: 'AIMBOT', desc_aimbot: 'Automatically aim at enemies.',
+                    hdr_visuals: 'VISUALS', desc_visuals: 'Visual improvements.',
+                    hdr_settings: 'SETTINGS', hdr_account: 'ACCOUNT', hdr_version: 'VERSION',
+                    lbl_master_switch: 'Master switch',
+                    lbl_aimbot_config: 'Aimbot config',
+                    lbl_enabled: 'Enabled',
+                    lbl_aiming_types: 'Aiming Types',
+                    chk_fov: 'Show FOV circle',
+                    lbl_ignore_types: 'Ignore types',
+                    ign_invisible: 'Invisible', ign_knocked: 'Knocked', ign_bots: 'Bots',
+                    lbl_fov: 'FOV', lbl_max_distance: 'Max distance',
+                    esp_enemy: 'Enemy ESP', esp_line: 'Line', esp_box: 'Box', esp_health: 'Health',
+                    esp_nickname: 'Nickname', esp_distance: 'Distance', esp_skeleton: 'Skeleton',
+                    esp_counter: 'Nearby enemies count', esp_counter_color: 'Counter text color',
+                    esp_counter_size: 'Counter text size', esp_text_color: 'Text color',
+                    chk_streamproof: 'Streamproof', lbl_language: 'Language',
+                    sub_left: 'Subscription time left:', sub_exp: 'Subscription expires in:',
+                    build_ref: 'Build at {d} - {v} for game version {g}',
+                    ver_full: 'This build is version {v}, developed on {d} for game version {g}.',
+                    btn_silent_on: 'Enable silent mode', btn_silent_off: 'Disable silent mode',
+                    btn_save: 'Save settings', btn_saved: 'Saved',
+                    units: ['days', 'hours', 'minutes', 'seconds'],
+                    lang_name: 'English'
+                },
+                pt: {
+                    tab_aimbot: 'Aimbot', tab_visuals: 'Visuais', tab_settings: 'Ajustes', tab_account: 'Conta', tab_version: 'Versão',
+                    hdr_aimbot: 'AIMBOT', desc_aimbot: 'Mirar automaticamente nos inimigos.',
+                    hdr_visuals: 'VISUAIS', desc_visuals: 'Melhorias visuais.',
+                    hdr_settings: 'AJUSTES', hdr_account: 'CONTA', hdr_version: 'VERSÃO',
+                    lbl_master_switch: 'Chave principal',
+                    lbl_aimbot_config: 'Config do Aimbot',
+                    lbl_enabled: 'Ativado',
+                    lbl_aiming_types: 'Tipos de Mira',
+                    chk_fov: 'Mostrar círculo FOV',
+                    lbl_ignore_types: 'Ignorar tipos',
+                    ign_invisible: 'Invisíveis', ign_knocked: 'Derrubados', ign_bots: 'Bots',
+                    lbl_fov: 'FOV', lbl_max_distance: 'Distância máx.',
+                    esp_enemy: 'ESP Inimigo', esp_line: 'Linha', esp_box: 'Caixa', esp_health: 'Vida',
+                    esp_nickname: 'Apelido', esp_distance: 'Distância', esp_skeleton: 'Esqueleto',
+                    esp_counter: 'Contagem de inimigos próximos', esp_counter_color: 'Cor do contador',
+                    esp_counter_size: 'Tamanho do contador', esp_text_color: 'Cor do texto',
+                    chk_streamproof: 'À prova de live', lbl_language: 'Idioma',
+                    sub_left: 'Tempo restante da assinatura:', sub_exp: 'A assinatura expira em:',
+                    build_ref: 'Compilado em {d} - {v} para o jogo {g}',
+                    ver_full: 'Esta compilação é a versão {v}, desenvolvida em {d} para o jogo {g}.',
+                    btn_silent_on: 'Ativar modo silencioso', btn_silent_off: 'Desativar modo silencioso',
+                    btn_save: 'Salvar ajustes', btn_saved: 'Salvo',
+                    units: ['dias', 'horas', 'minutos', 'segundos'],
+                    lang_name: 'Português'
+                },
+                vi: {
+                    tab_aimbot: 'Aimbot', tab_visuals: 'Hiển thị', tab_settings: 'Cài đặt', tab_account: 'Tài khoản', tab_version: 'Phiên bản',
+                    hdr_aimbot: 'AIMBOT', desc_aimbot: 'Tự động nhắm vào kẻ địch.',
+                    hdr_visuals: 'HIỂN THỊ', desc_visuals: 'Cải thiện hình ảnh.',
+                    hdr_settings: 'CÀI ĐẶT', hdr_account: 'TÀI KHOẢN', hdr_version: 'PHIÊN BẢN',
+                    lbl_master_switch: 'Công tắc chính',
+                    lbl_aimbot_config: 'Cấu hình Aimbot',
+                    lbl_enabled: 'Bật',
+                    lbl_aiming_types: 'Loại nhắm',
+                    chk_fov: 'Hiện vòng FOV',
+                    lbl_ignore_types: 'Bỏ qua loại',
+                    ign_invisible: 'Tàng hình', ign_knocked: 'Bị hạ', ign_bots: 'Bot',
+                    lbl_fov: 'FOV', lbl_max_distance: 'Khoảng cách tối đa',
+                    esp_enemy: 'Enemy ESP', esp_line: 'Đường', esp_box: 'Khung', esp_health: 'Máu',
+                    esp_nickname: 'Tên', esp_distance: 'Khoảng cách', esp_skeleton: 'Khung xương',
+                    esp_counter: 'Đếm kẻ địch gần', esp_counter_color: 'Màu chữ đếm',
+                    esp_counter_size: 'Cỡ chữ đếm', esp_text_color: 'Màu chữ',
+                    chk_streamproof: 'Chống quay màn hình', lbl_language: 'Ngôn ngữ',
+                    sub_left: 'Thời gian gói còn lại:', sub_exp: 'Gói hết hạn sau:',
+                    build_ref: 'Bản dựng lúc {d} - {v} cho game {g}',
+                    ver_full: 'Bản dựng này là phiên bản {v}, phát triển ngày {d} cho game {g}.',
+                    btn_silent_on: 'Bật chế độ im lặng', btn_silent_off: 'Tắt chế độ im lặng',
+                    btn_save: 'Lưu cài đặt', btn_saved: 'Đã lưu',
+                    units: ['ngày', 'giờ', 'phút', 'giây'],
+                    lang_name: 'Tiếng Việt'
+                }
+            };
+
+            const CHECKBOX_IDS = [
+                'chk_MasterSwitch', 'chk_Aimbot', 'chk_Fov',
+                'chk_enableESP', 'chk_ESPLine', 'chk_ESPBox', 'chk_ESPHealth',
+                'chk_ESPName', 'chk_ESPDistance', 'chk_ESPSkeleton', 'chk_Counter',
+                'chk_StreamerMode'
+            ];
+
+            const COLOR_MAP = [
+                { input: 'col_Line', swatch: 'swatch_Line' },
+                { input: 'col_BoxA', swatch: 'swatch_BoxA' },
+                { input: 'col_BoxB', swatch: 'swatch_BoxB' },
+                { input: 'col_SkelA', swatch: 'swatch_SkelA' },
+                { input: 'col_SkelB', swatch: 'swatch_SkelB' },
+                { input: 'col_Counter', swatch: 'swatch_Counter' },
+                { input: 'col_Text', swatch: 'swatch_Text' }
+            ];
+
+            const panelToggleBtn = document.getElementById('panelToggleBtn');
+            const menuWrapper = document.getElementById('menuWrapper');
+            const contentHeader = document.getElementById('contentHeader');
+
+            const configPicker = document.getElementById('configPicker');
+            const configTrigger = document.getElementById('configTrigger');
+            const configValue = document.getElementById('configValue');
+            const configOptions = Array.from(document.querySelectorAll('#configMenu .aim-picker-option'));
+
+            const aimTypePicker = document.getElementById('aimTypePicker');
+            const aimTypeTrigger = document.getElementById('aimTypeTrigger');
+            const aimTypeValue = document.getElementById('aimTypeValue');
+            const aimTypeOptions = Array.from(document.querySelectorAll('#aimTypeMenu .aim-picker-option'));
+
+            const ignorePicker = document.getElementById('ignorePicker');
+            const ignoreTrigger = document.getElementById('ignoreTrigger');
+            const ignoreSummary = document.getElementById('ignoreSummary');
+            const ignoreOptions = Array.from(document.querySelectorAll('#ignoreMenu .aim-picker-option'));
+
+            const rngFOV = document.getElementById('rng_AimbotFOV');
+            const valFOV = document.getElementById('val_AimbotFOV');
+            const rngDistance = document.getElementById('rng_MaxDistance');
+            const valDistance = document.getElementById('val_MaxDistance');
+            const rngCounterSize = document.getElementById('rng_CounterSize');
+            const valCounterSize = document.getElementById('val_CounterSize');
+            const btnSilent = document.getElementById('btn_SilentMode');
+            const btnSave = document.getElementById('btn_SaveChanges');
+            const refSubscriptionLine = document.getElementById('refSubscriptionLine');
+            const refBuildLine = document.getElementById('refBuildLine');
+            const accountCountdown = document.getElementById('accountCountdown');
+            const versionText = document.getElementById('versionText');
+            const langPicker = document.getElementById('langPicker');
+            const langTrigger = document.getElementById('langTrigger');
+            const langMenu = document.getElementById('langMenu');
+            const langCurrentLabel = document.getElementById('langCurrentLabel');
+            const langOptions = Array.from(document.querySelectorAll('.lang-option'));
+
+            let currentLang = 'en';
+            let currentScale = 1.0;
+            let offsetX = 0;
+            let offsetY = 0;
+            let isDragging = false;
+            let dragStartX = 0;
+            let dragStartY = 0;
+            let startOffsetX = 0;
+            let startOffsetY = 0;
+            let silentMode = false;
+            let saveFeedbackTimer = null;
+            let subscriptionSeconds = 30 * 86400;
+            let currentConfig = 'SMG';
+            let currentAimType = 'Silent Aimbot';
+            let ignoreTypes = { invisible: true, knocked: true, bots: false };
+            let panelOpen = true;
+
+            function applyFixedAccent() {
+                const rootStyle = document.documentElement.style;
+                rootStyle.setProperty('--accent', FIXED_ACCENT_HEX);
+                rootStyle.setProperty('--accent-r', '255');
+                rootStyle.setProperty('--accent-g', '69');
+                rootStyle.setProperty('--accent-b', '0');
+                langMenu.style.borderColor = FIXED_ACCENT_HEX;
+                langMenu.style.boxShadow = '0 10px 26px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 69, 0, 0.25)';
+            }
+
+            function syncPanelVisibility() {
+                menuWrapper.classList.toggle('panel-hidden', !panelOpen);
+                panelToggleBtn.classList.toggle('is-closed', !panelOpen);
+                panelToggleBtn.setAttribute('aria-expanded', panelOpen ? 'true' : 'false');
+            }
+
+            /* === سحب حر كامل للزر الدائري في جميع الاتجاهات === */
+            let btnDragging = false;
+            let btnMoved = false;
+            let btnStartX = 0;
+            let btnStartY = 0;
+            let btnOrigLeft = 22;
+            let btnOrigTop = 22;
+
+            function clampBtnPosition(left, top) {
+                const btnSize = panelToggleBtn.offsetWidth || 50;
+                const maxL = Math.max(0, (window.innerWidth || document.documentElement.clientWidth) - btnSize);
+                const maxT = Math.max(0, (window.innerHeight || document.documentElement.clientHeight) - btnSize);
+                return {
+                    left: Math.max(0, Math.min(maxL, left)),
+                    top: Math.max(0, Math.min(maxT, top))
+                };
+            }
+
+            function startBtnDrag(e) {
+                const point = e.touches ? e.touches[0] : e;
+                btnDragging = true;
+                btnMoved = false;
+                btnStartX = point.clientX;
+                btnStartY = point.clientY;
+                const rect = panelToggleBtn.getBoundingClientRect();
+                btnOrigLeft = rect.left;
+                btnOrigTop = rect.top;
+            }
+
+            function moveBtnDrag(e) {
+                if (!btnDragging) return;
+                const point = e.touches ? e.touches[0] : e;
+                const dx = point.clientX - btnStartX;
+                const dy = point.clientY - btnStartY;
+                if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+                    btnMoved = true;
+                }
+                if (e.cancelable) e.preventDefault();
+                const pos = clampBtnPosition(btnOrigLeft + dx, btnOrigTop + dy);
+                panelToggleBtn.style.left = pos.left + 'px';
+                panelToggleBtn.style.top = pos.top + 'px';
+            }
+
+            function endBtnDrag() {
+                if (!btnDragging) return;
+                btnDragging = false;
+                if (!btnMoved) {
+                    closeAllPickers(null);
+                    panelOpen = !panelOpen;
+                    syncPanelVisibility();
+                }
+            }
+
+            panelToggleBtn.addEventListener('mousedown', startBtnDrag);
+            panelToggleBtn.addEventListener('touchstart', startBtnDrag, { passive: true });
+            window.addEventListener('mousemove', moveBtnDrag);
+            window.addEventListener('touchmove', moveBtnDrag, { passive: false });
+            window.addEventListener('mouseup', endBtnDrag);
+            window.addEventListener('touchend', endBtnDrag);
+            window.addEventListener('touchcancel', endBtnDrag);
+
+            function getDict() {
+                return I18N[currentLang] || I18N.en;
+            }
+
+            function applyTransform() {
+                menuWrapper.style.transform = 'translate3d(' + offsetX + 'px, ' + offsetY + 'px, 0) scale(' + currentScale + ')';
+            }
+
+            function fitToScreen(resetDrag) {
+                const vw = window.innerWidth || document.documentElement.clientWidth;
+                const vh = window.innerHeight || document.documentElement.clientHeight;
+                const dpr = Math.min(window.devicePixelRatio || 1, 3);
+                if (vw < 485 || vh < 410) {
+                    const rawScale = Math.min((vw - 12) / MENU_W, (vh - 12) / MENU_H);
+                    currentScale = Math.max(0.45, Math.min(1, Math.round(rawScale * dpr * 100) / (dpr * 100)));
+                } else {
+                    currentScale = 1.0;
+                }
+                if (resetDrag) {
+                    offsetX = 0;
+                    offsetY = 0;
+                }
+                const rect = panelToggleBtn.getBoundingClientRect();
+                const clamped = clampBtnPosition(rect.left, rect.top);
+                panelToggleBtn.style.left = clamped.left + 'px';
+                panelToggleBtn.style.top = clamped.top + 'px';
+                applyTransform();
+            }
+
+            function updateSliderFill(rangeEl) {
+                const min = parseFloat(rangeEl.min);
+                const max = parseFloat(rangeEl.max);
+                const val = parseFloat(rangeEl.value);
+                const pct = ((val - min) / (max - min)) * 100;
+                rangeEl.style.background = 'linear-gradient(to right, var(--accent) 0%, var(--accent) ' + pct + '%, #222733 ' + pct + '%, #222733 100%)';
+            }
+
+            function syncSliders() {
+                valFOV.textContent = parseInt(rngFOV.value, 10) + '°';
+                valDistance.textContent = parseInt(rngDistance.value, 10) + ' m';
+                valCounterSize.textContent = parseFloat(rngCounterSize.value).toFixed(1);
+                updateSliderFill(rngFOV);
+                updateSliderFill(rngDistance);
+                updateSliderFill(rngCounterSize);
+            }
+
+            function syncColors() {
+                COLOR_MAP.forEach(function (item) {
+                    const input = document.getElementById(item.input);
+                    const swatch = document.getElementById(item.swatch);
+                    if (input && swatch) {
+                        swatch.style.background = input.value;
+                    }
+                });
+            }
+
+            function syncAimPickers() {
+                configValue.textContent = currentConfig;
+                configOptions.forEach(function (opt) {
+                    opt.classList.toggle('active', opt.getAttribute('data-config') === currentConfig);
+                });
+
+                aimTypeValue.textContent = currentAimType;
+                aimTypeOptions.forEach(function (opt) {
+                    opt.classList.toggle('active', opt.getAttribute('data-aimtype') === currentAimType);
+                });
+            }
+
+            function syncIgnoreSummary() {
+                const dict = getDict();
+                const labels = [];
+                if (ignoreTypes.invisible) labels.push(dict.ign_invisible);
+                if (ignoreTypes.knocked) labels.push(dict.ign_knocked);
+                if (ignoreTypes.bots) labels.push(dict.ign_bots);
+                ignoreSummary.textContent = labels.length ? labels.join(', ') : '-';
+
+                ignoreOptions.forEach(function (opt) {
+                    const key = opt.getAttribute('data-ignore');
+                    opt.classList.toggle('active', !!ignoreTypes[key]);
+                });
+            }
+
+            function formatCountdown(sec, units) {
+                const d = Math.floor(sec / 86400);
+                const h = Math.floor((sec % 86400) / 3600);
+                const m = Math.floor((sec % 3600) / 60);
+                const s = sec % 60;
+                return d + ' ' + units[0] + ', ' + h + ' ' + units[1] + ', ' + m + ' ' + units[2] + ', ' + s + ' ' + units[3];
+            }
+
+            let lastFormattedCountdown = '';
+            function syncCountdowns() {
+                const dict = getDict();
+                const formatted = formatCountdown(subscriptionSeconds, dict.units);
+                if (formatted !== lastFormattedCountdown) {
+                    lastFormattedCountdown = formatted;
+                    const refSpan = document.getElementById('subValRef');
+                    const accSpan = document.getElementById('subValAcc');
+                    if (refSpan) refSpan.textContent = formatted;
+                    if (accSpan) accSpan.textContent = formatted;
+                }
+                refSubscriptionLine.firstChild.textContent = dict.sub_left + ' ';
+                accountCountdown.firstChild.textContent = dict.sub_exp + ' ';
+            }
+
+            function syncLanguage() {
+                const dict = getDict();
+                document.documentElement.lang = currentLang;
+                langCurrentLabel.textContent = dict.lang_name;
+                langOptions.forEach(function (opt) {
+                    opt.classList.toggle('active', opt.getAttribute('data-lang') === currentLang);
+                });
+                document.querySelectorAll('[data-i18n]').forEach(function (el) {
+                    const key = el.getAttribute('data-i18n');
+                    if (dict[key] !== undefined) el.textContent = dict[key];
+                });
+                refBuildLine.innerHTML = dict.build_ref
+                    .replace('{d}', '<span class="accent-text">Dec 19 2026 13:23:50</span>')
+                    .replace('{v}', '<span class="accent-text">1.8.3</span>')
+                    .replace('{g}', '<span class="accent-text">1.135.X</span>');
+                versionText.innerHTML = dict.ver_full
+                    .replace('{v}', '<span class="accent-text">1.8.3</span>')
+                    .replace('{d}', '<span class="accent-text">Dec 19 2026 13:23:50</span>')
+                    .replace('{g}', '<span class="accent-text">1.135.X</span>');
+                btnSilent.textContent = silentMode ? dict.btn_silent_off : dict.btn_silent_on;
+                if (!saveFeedbackTimer) btnSave.textContent = dict.btn_save;
+                syncIgnoreSummary();
+                lastFormattedCountdown = '';
+                syncCountdowns();
+            }
+
+            function closeAllPickers(except) {
+                if (except !== langPicker) {
+                    langPicker.classList.remove('open');
+                    langTrigger.setAttribute('aria-expanded', 'false');
+                    langTrigger.style.borderColor = '';
+                }
+                if (except !== configPicker) {
+                    configPicker.classList.remove('open');
+                    configTrigger.setAttribute('aria-expanded', 'false');
+                }
+            }
+
+            configTrigger.addEventListener('click', function (e) {
+                e.stopPropagation();
+                closeAllPickers(configPicker);
+                const isOpen = configPicker.classList.toggle('open');
+                configTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+
+            configOptions.forEach(function (opt) {
+                opt.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    currentConfig = opt.getAttribute('data-config');
+                    syncAimPickers();
+                    closeAllPickers(null);
+                });
+            });
+
+            aimTypeTrigger.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const isOpen = aimTypePicker.classList.toggle('open');
+                aimTypeTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+
+            aimTypeOptions.forEach(function (opt) {
+                opt.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    currentAimType = opt.getAttribute('data-aimtype');
+                    syncAimPickers();
+                });
+            });
+
+            ignoreTrigger.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const isOpen = ignorePicker.classList.toggle('open');
+                ignoreTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+
+            ignoreOptions.forEach(function (opt) {
+                opt.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    const key = opt.getAttribute('data-ignore');
+                    ignoreTypes[key] = !ignoreTypes[key];
+                    syncIgnoreSummary();
+                });
+            });
+
+            langTrigger.addEventListener('pointerdown', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                closeAllPickers(langPicker);
+                const isOpen = langPicker.classList.toggle('open');
+                langTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                langTrigger.style.borderColor = isOpen ? FIXED_ACCENT_HEX : '';
+            });
+
+            langOptions.forEach(function (opt) {
+                opt.addEventListener('pointerdown', function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const lang = opt.getAttribute('data-lang');
+                    if (I18N[lang] && currentLang !== lang) {
+                        currentLang = lang;
+                        syncLanguage();
+                    }
+                    closeAllPickers(null);
+                });
+            });
+
+            document.addEventListener('click', function (e) {
+                if (!langPicker.contains(e.target) && !configPicker.contains(e.target)) {
+                    closeAllPickers(null);
+                }
+            });
+
+            function saveState() {
+                const data = {
+                    silentMode: silentMode,
+                    lang: currentLang,
+                    currentConfig: currentConfig,
+                    currentAimType: currentAimType,
+                    ignoreTypes: ignoreTypes,
+                    panelOpen: panelOpen
+                };
+                CHECKBOX_IDS.forEach(function (id) {
+                    const el = document.getElementById(id);
+                    if (el) data[id] = el.checked;
+                });
+                ['rng_AimbotFOV', 'rng_MaxDistance', 'rng_CounterSize'].forEach(function (id) {
+                    const el = document.getElementById(id);
+                    if (el) data[id] = el.value;
+                });
+                COLOR_MAP.forEach(function (item) {
+                    const el = document.getElementById(item.input);
+                    if (el) data[item.input] = el.value;
+                });
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                } catch (e) {}
+                const dict = getDict();
+                btnSave.textContent = dict.btn_saved;
+                clearTimeout(saveFeedbackTimer);
+                saveFeedbackTimer = setTimeout(function () {
+                    saveFeedbackTimer = null;
+                    btnSave.textContent = getDict().btn_save;
+                }, 900);
+            }
+
+            function loadState() {
+                let raw = null;
+                try {
+                    raw = localStorage.getItem(STORAGE_KEY);
+                } catch (e) {}
+                if (!raw) return;
+                try {
+                    const data = JSON.parse(raw);
+                    CHECKBOX_IDS.forEach(function (id) {
+                        const el = document.getElementById(id);
+                        if (el && typeof data[id] === 'boolean') el.checked = data[id];
+                    });
+                    ['rng_AimbotFOV', 'rng_MaxDistance', 'rng_CounterSize'].forEach(function (id) {
+                        const el = document.getElementById(id);
+                        if (el && data[id] !== undefined) el.value = data[id];
+                    });
+                    COLOR_MAP.forEach(function (item) {
+                        const el = document.getElementById(item.input);
+                        if (el && typeof data[item.input] === 'string') el.value = data[item.input];
+                    });
+                    if (typeof data.currentConfig === 'string') currentConfig = data.currentConfig;
+                    if (typeof data.currentAimType === 'string') currentAimType = data.currentAimType;
+                    if (data.ignoreTypes && typeof data.ignoreTypes === 'object') {
+                        ignoreTypes = Object.assign({ invisible: true, knocked: true, bots: false }, data.ignoreTypes);
+                    }
+                    if (data.lang && I18N[data.lang]) currentLang = data.lang;
+                    if (typeof data.silentMode === 'boolean') silentMode = data.silentMode;
+                    if (typeof data.panelOpen === 'boolean') panelOpen = data.panelOpen;
+                } catch (e) {}
+            }
+
+            rngFOV.addEventListener('input', syncSliders);
+            rngDistance.addEventListener('input', syncSliders);
+            rngCounterSize.addEventListener('input', syncSliders);
+
+            COLOR_MAP.forEach(function (item) {
+                const input = document.getElementById(item.input);
+                if (input) input.addEventListener('input', syncColors);
+            });
+
+            btnSilent.addEventListener('click', function () {
+                silentMode = !silentMode;
+                btnSilent.textContent = silentMode ? getDict().btn_silent_off : getDict().btn_silent_on;
+            });
+            btnSave.addEventListener('click', saveState);
+
+            setInterval(function () {
+                if (subscriptionSeconds > 0) subscriptionSeconds--;
+                syncCountdowns();
+            }, 1000);
+
+            function startDrag(e) {
+                closeAllPickers(null);
+                isDragging = true;
+                dragStartX = e.touches ? e.touches[0].clientX : e.clientX;
+                dragStartY = e.touches ? e.touches[0].clientY : e.clientY;
+                startOffsetX = offsetX;
+                startOffsetY = offsetY;
+            }
+            let dragRaf = 0;
+            function onDrag(e) {
+                if (!isDragging) return;
+                if (e.cancelable) e.preventDefault();
+                const cx = e.touches ? e.touches[0].clientX : e.clientX;
+                const cy = e.touches ? e.touches[0].clientY : e.clientY;
+                offsetX = startOffsetX + (cx - dragStartX);
+                offsetY = startOffsetY + (cy - dragStartY);
+                if (!dragRaf) {
+                    dragRaf = requestAnimationFrame(function () {
+                        dragRaf = 0;
+                        applyTransform();
+                    });
+                }
+            }
+            function endDrag() {
+                isDragging = false;
+            }
+
+            contentHeader.addEventListener('mousedown', startDrag);
+            contentHeader.addEventListener('touchstart', startDrag, { passive: true });
+            window.addEventListener('mousemove', onDrag);
+            window.addEventListener('touchmove', onDrag, { passive: false });
+            window.addEventListener('mouseup', endDrag);
+            window.addEventListener('touchend', endDrag);
+            window.addEventListener('touchcancel', endDrag);
+
+            window.addEventListener('resize', function () { fitToScreen(true); });
+            window.addEventListener('orientationchange', function () {
+                setTimeout(function () { fitToScreen(true); }, 100);
+            });
+
+            loadState();
+            applyFixedAccent();
+            syncPanelVisibility();
+            syncAimPickers();
+            syncColors();
+            syncSliders();
+            syncLanguage();
+            fitToScreen(true);
+        })();
+    </script>
+</body>
+</html>
